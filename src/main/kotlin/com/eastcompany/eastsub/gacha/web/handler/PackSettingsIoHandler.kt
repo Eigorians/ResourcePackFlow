@@ -391,9 +391,11 @@ class PackSettingsIoHandler(
             invalid += "$modelId (完全データがありません。新しい版のこのページで出力し直してください)"
             return FullResult.INVALID
         }
-        val data = parseFullModel(modelId, full.asJsonObject, invalid) ?: return FullResult.INVALID
+        val parsed = parseFullModel(modelId, full.asJsonObject, invalid) ?: return FullResult.INVALID
 
         val current: RegisteredModelData? = modelConfigManager.getModel(playerName, modelId)
+        // どのガチャに入っているかは取り込みでは変えない (新しいモデルはメイン)
+        val data = parsed.copy(gacha = current?.gacha)
         if (current != null && !overwrite) return FullResult.EXISTS_SKIPPED
 
         data.texturePaths.filter { !textureExists(it) }.forEach { missingTextures += "$modelId: $it" }

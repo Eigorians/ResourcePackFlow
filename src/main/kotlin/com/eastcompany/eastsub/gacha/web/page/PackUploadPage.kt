@@ -17,12 +17,13 @@ object PackUploadPage {
             }
     }
 
-    fun render(playerName: String): String {
+    fun render(playerName: String, targetGacha: String? = null): String {
         val baseItemOptions = cachedBaseItemOptions
 
         val body = """
             <div style="max-width: 700px; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                 <h2 style="margin-top: 0;">リソースパック・モデル登録画面</h2>
+                ${targetGachaNote(targetGacha)}
                 
                 <div style="background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 12px; border-radius: 4px; margin-bottom: 20px;">
                     <b>⚠️ 注意事項</b><br>
@@ -369,5 +370,14 @@ object PackUploadPage {
         """.trimIndent()
 
         return WebHtmlTemplates.renderPage("Upload - ResourcePackFlow", playerName, body)
+    }
+
+    /** ガチャを複数持つ作成者に、どのガチャへ登録されるかを見せる */
+    private fun targetGachaNote(targetGacha: String?): String {
+        targetGacha ?: return ""
+        val name = targetGacha
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;")
+        return """<div style="background:#e7f5ff;border:1px solid #a5d8ff;color:#1971c2;padding:10px 12px;border-radius:4px;margin-bottom:16px;">登録先のガチャ: <b>$name</b>（モデル一覧の上のタブで切り替えられます）</div>"""
     }
 }

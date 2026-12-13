@@ -148,7 +148,7 @@ object PackHistoryPage {
                                 " はずれ"
                             }
 
-                        badge(rarity) + itemText
+                        badge(rarity) + itemText + gachaLabel(e)
 
                     } else {
 
@@ -232,7 +232,7 @@ object PackHistoryPage {
 
                                     ${badge(rarity)}
 
-                                    $itemText
+                                    $itemText${gachaLabel(e)}
 
                                     <span class="muted">
                                         +${GachaHistory.formatMoney(e.earned)}
@@ -858,6 +858,10 @@ object PackHistoryPage {
     // ==============================================================
     // HTMLエスケープ
     // ==============================================================
+
+    /** 複数のガチャを持つ作成者の履歴なら、どのガチャで回したかを添える */
+    private fun gachaLabel(e: GachaHistory.Entry): String =
+        e.gachaName?.let { """ <span class="muted">［${esc(it)}］</span>""" } ?: ""
 
     private fun esc(
         s: String

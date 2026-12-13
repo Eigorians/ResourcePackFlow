@@ -91,7 +91,7 @@ class GachaStandSpawner(
         )
 
         val firstModel = modelConfigManager.loadModelsByPlayerUuid(creator.uniqueId)
-            .values.firstOrNull { it.rarity.isDrawable() }
+            .values.firstOrNull { it.rarity.isDrawable() && it.gachaId == GachaSettingManager.MAIN_GACHA }
 
         if (firstModel != null) {
             controller.applyModelData(firstModel)

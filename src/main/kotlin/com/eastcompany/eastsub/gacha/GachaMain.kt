@@ -200,7 +200,8 @@ class GachaMain(
             PackUploadHandler(
                 plugin,
                 authManager,
-                modelConfigManager
+                modelConfigManager,
+                gachaSettingManager
             )
         )
 
@@ -235,7 +236,8 @@ class GachaMain(
             plugin,
             authManager,
             modelConfigManager,
-            geminiClient
+            geminiClient,
+            gachaSettingManager
         )
 
         server.createContext(

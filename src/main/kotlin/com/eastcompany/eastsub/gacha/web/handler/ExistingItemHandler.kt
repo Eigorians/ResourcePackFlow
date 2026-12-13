@@ -7,6 +7,8 @@ import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.resourcePackFlow.ResourcePackFlow
 import com.eastcompany.eastsub.gacha.model.PackJsonUpdater
 import com.eastcompany.eastsub.gacha.web.page.ExistingItemPage
+import com.eastcompany.eastsub.gacha.model.GachaSettingManager
+import com.eastcompany.eastsub.gacha.web.session.GachaSelection
 import com.eastcompany.eastsub.gacha.web.session.ResourcePackSessionManager
 import com.google.gson.Gson
 import com.google.gson.JsonElement
@@ -32,7 +34,9 @@ class ExistingItemHandler(
     private val plugin: ResourcePackFlow,
     private val authManager: ResourcePackSessionManager,
     private val modelConfigManager: ModelConfigManager,
-    @Volatile private var gemini: GeminiClient?
+    @Volatile private var gemini: GeminiClient?,
+    /** 一覧画面で開いていたガチャに新しいモデルを入れるため */
+    private val gachaSettingManager: GachaSettingManager? = null
 ) : HttpHandler {
 
     private val nameCooldown = java.util.concurrent.ConcurrentHashMap<UUID, Long>()
@@ -82,7 +86,8 @@ class ExistingItemHandler(
     // ------------------------------------------------------------------
 
     private fun handleGet(exchange: HttpExchange, playerUuid: UUID) {
-        val html = ExistingItemPage.render(authManager.getPlayerName(playerUuid)).toByteArray(StandardCharsets.UTF_8)
+        val playerName = authManager.getPlayerName(playerUuid)
+        val html = ExistingItemPage.render(playerName, GachaSelection.targetName(exchange, playerName, gachaSettingManager)).toByteArray(StandardCharsets.UTF_8)
         exchange.responseHeaders.set("Content-Type", "text/html; charset=utf-8")
         exchange.sendResponseHeaders(200, html.size.toLong())
         exchange.responseBody.use { it.write(html) }
@@ -631,7 +636,8 @@ class ExistingItemHandler(
             texturePaths = listOfNotNull(thumbRel),
             deletable = false,
             external = true,
-            customModelDataFloat = cmdFloat
+            customModelDataFloat = cmdFloat,
+            gacha = GachaSelection.forNewModel(exchange, playerName, gachaSettingManager)
         )
 
         packJsonUpdater.addToAllRarities(code, modelLocation)

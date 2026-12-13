@@ -112,4 +112,9 @@ data class RegisteredModelData(
     val hideEnchants: Boolean = false,        // エンチャントを非表示にするか
     val excludeFromPreview: Boolean = false,  // ガチャプレビューから除くか
     val applyLoreToItem: Boolean = false,
-)
+    /** 入っているガチャのID。null は作成者のメインのガチャ（以前のデータは全てメイン） */
+    val gacha: String? = null,
+) {
+    /** 入っているガチャのID（メインは [GachaSettingManager.MAIN_GACHA]） */
+    val gachaId: String get() = gacha ?: GachaSettingManager.MAIN_GACHA
+}

@@ -4,6 +4,8 @@ import com.eastcompany.eastsub.gacha.SkinSupport
 import com.eastcompany.eastsub.gacha.history.GachaHistory
 import com.eastcompany.eastsub.gacha.web.session.ResourcePackSessionManager
 import com.eastcompany.eastsub.gacha.item.GachaItemBuilder
+import com.eastcompany.eastsub.gacha.model.GachaInfo
+import com.eastcompany.eastsub.gacha.model.GachaSettingManager
 import com.eastcompany.eastsub.gacha.model.ModelRarity
 import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.gacha.stand.GachaStandManager.plugin
@@ -67,6 +69,13 @@ class GachaStandController(val parentTextUuid: UUID) {
     private fun isExecuting(pdc: PersistentDataContainer): Boolean =
         pdc.get(GachaStandKeys.IS_EXECUTING, PersistentDataType.BYTE) == GachaStandKeys.FLAG_ON
 
+    /** 表示中のガチャ（作成者のうちどれか）。記録が無ければメイン */
+    private fun currentGacha(pdc: PersistentDataContainer): String =
+        pdc.get(GachaStandKeys.CURRENT_GACHA, PersistentDataType.STRING) ?: GachaSettingManager.MAIN_GACHA
+
+    private fun currentGacha(): String =
+        getParentEntity()?.persistentDataContainer?.let { currentGacha(it) } ?: GachaSettingManager.MAIN_GACHA
+
     // ------------------------------------------------------------------
     // ガチャ実行（開始 / 停止）
     // ------------------------------------------------------------------
@@ -109,7 +118,7 @@ class GachaStandController(val parentTextUuid: UUID) {
         val price = when {
             player.gameMode == org.bukkit.GameMode.CREATIVE -> 0
             isSelf -> SELF_PRICE
-            else -> GachaStandManager.gachaSettingManager.loadSettings(author).price
+            else -> GachaStandManager.gachaSettingManager.loadSettings(author, currentGacha(pdc)).price
         }
 
         val vault = GachaStandManager.vaultHook
@@ -172,7 +181,7 @@ class GachaStandController(val parentTextUuid: UUID) {
 
     private fun startGacha(pdc: PersistentDataContainer, player: Player, isSelf: Boolean, earned: Double) {
         val author = pdc.get(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING)
-        val reel = if (author != null) drawer.buildReel(author) else emptyList()
+        val reel = if (author != null) drawer.buildReel(author, currentGacha(pdc)) else emptyList()
 
         pdc.set(GachaStandKeys.EXECUTING_PLAYER_UUID, PersistentDataType.STRING, player.uniqueId.toString())
         pdc.set(GachaStandKeys.REEL, PersistentDataType.STRING, reel.joinToString(",") { it.toToken() })
@@ -193,7 +202,7 @@ class GachaStandController(val parentTextUuid: UUID) {
 
         parent.world.playSound(parent.location, Sound.BLOCK_TRIPWIRE_CLICK_ON, 0.5f, 1.8f)
 
-        when (val shown = reelResultAt(pdc, author, tick) ?: drawer.draw(author)) {
+        when (val shown = reelResultAt(pdc, author, tick) ?: drawer.draw(author, currentGacha(pdc))) {
             is DrawResult.Win -> {
                 val item = if (shown.model.hiddenFromPreview || shown.model.excludeFromPreview) createQuestionMarkItem()
                 else GachaItemBuilder.createModelItem(shown.model)
@@ -213,10 +222,11 @@ class GachaStandController(val parentTextUuid: UUID) {
         val pdc = parent.persistentDataContainer
 
         val author = pdc.get(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING)
+        val gacha = currentGacha(pdc)
         val executeTick = pdc.get(GachaStandKeys.EXECUTE_TICK, PersistentDataType.INTEGER) ?: 0
         val result = when {
             author == null -> DrawResult.NoModels
-            else -> reelResultAt(pdc, author, executeTick) ?: drawer.draw(author)
+            else -> reelResultAt(pdc, author, executeTick) ?: drawer.draw(author, gacha)
         }
 
         val playerUuid = pdc.get(GachaStandKeys.EXECUTING_PLAYER_UUID, PersistentDataType.STRING)
@@ -248,12 +258,19 @@ class GachaStandController(val parentTextUuid: UUID) {
                 ?: author.equals(Bukkit.getOfflinePlayer(playerUuid).name, ignoreCase = true)
             if (!isSelf) {
                 val name = player?.name ?: Bukkit.getOfflinePlayer(playerUuid).name ?: "Unknown"
+                val gachaName = GachaStandManager.gachaSettingManager
+                    .takeIf { it.listGachas(author).size > 1 }
+                    ?.gachaName(author, gacha)
                 when (result) {
                     is DrawResult.Win -> GachaHistory.record(
                         author, authorUuid, playerUuid.toString(), name, "WIN", earned,
-                        result.model.modelId, result.model.itemName, result.model.rarity.name
+                        result.model.modelId, result.model.itemName, result.model.rarity.name,
+                        gachaName = gachaName
                     )
-                    else -> GachaHistory.record(author, authorUuid, playerUuid.toString(), name, "MISS", earned)
+                    else -> GachaHistory.record(
+                        author, authorUuid, playerUuid.toString(), name, "MISS", earned,
+                        gachaName = gachaName
+                    )
                 }
             }
         }
@@ -265,9 +282,10 @@ class GachaStandController(val parentTextUuid: UUID) {
     private fun resolveFinalResult(pdc: PersistentDataContainer, author: String?): DrawResult {
         if (author == null) return DrawResult.NoModels
 
+        val gacha = currentGacha(pdc)
         val token = pdc.get(GachaStandKeys.PENDING_RESULT, PersistentDataType.STRING)
-        val restored = token?.let { drawer.restore(author, it) }
-        return restored ?: drawer.draw(author)
+        val restored = token?.let { drawer.restore(author, gacha, it) }
+        return restored ?: drawer.draw(author, gacha)
     }
 
     fun playExecuteSound(player: Player) {
@@ -283,43 +301,64 @@ class GachaStandController(val parentTextUuid: UUID) {
         sessionManager: ResourcePackSessionManager
     ): Boolean {
 
-        // 専用スタンドは作者変更不可
-        if (isPersonalStand()) {
-            player.sendActionBar("§cこのガチャスタンドの作成者は固定されています。")
-            playDenySound(player)
-            return false
-        }
         val parent = getParentEntity() ?: return false
         val pdc = parent.persistentDataContainer
         if (isExecuting(pdc)) return false
 
-        GachaStandManager.resetStandTimer(parentTextUuid)
+        val settings = GachaStandManager.gachaSettingManager
+        val personal = isPersonalStand()
+        val currentUuidStr = pdc.get(GachaStandKeys.CURRENT_AUTHOR_UUID, PersistentDataType.STRING)
+        val currentAuthor = pdc.get(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING)
+        val nowGacha = currentGacha(pdc)
 
-        // 1. 全ユーザーを取得（キャッシュから返るのでファイルI/Oなし）
-        val allUsers = sessionManager.loadAllUsers()
-        if (allUsers.isEmpty()) return false
+        // 1. 切り替え先の候補 = (作成者, ガチャ) の組。有効なモデルがあるガチャだけ。
+        //    専用スタンドは作成者が固定なので、その人のガチャだけを順に切り替える
+        //    (全ユーザーはキャッシュから返るのでファイルI/Oなし)
+        val candidates: List<Triple<String, String?, GachaInfo>> = if (personal) {
+            val owner = currentAuthor ?: return false
+            settings.listGachas(owner).map { Triple(owner, currentUuidStr, it) }
+        } else {
+            sessionManager.loadAllUsers().flatMap { user ->
+                settings.listGachas(user.name).map { Triple(user.name, user.uuid, it) }
+            }
+        }.filter { (name, _, gacha) -> drawer.validModels(name, gacha.id).isNotEmpty() }
 
-        // 2. 有効なモデルが1つ以上登録されている作者のみに絞り込む
-        val activeUsers = allUsers.filter { user ->
-            drawer.validModels(user.name).isNotEmpty()
+        if (personal && candidates.size <= 1) {
+            player.sendActionBar("§cこのガチャスタンドの作成者は固定されています。")
+            playDenySound(player)
+            return false
         }
 
-        if (activeUsers.isEmpty()) {
+        if (candidates.isEmpty()) {
             player.sendActionBar("§c切り替え可能な作者（モデル登録済み）がいません。")
             return false
         }
 
-        // 3. 現在の作者を特定し、次のユーザーを決定
-        val currentUuidStr = pdc.get(GachaStandKeys.CURRENT_AUTHOR_UUID, PersistentDataType.STRING)
-        val currentIndex = activeUsers.indexOfFirst { it.uuid.equals(currentUuidStr, ignoreCase = true) }
-        val nextUser = activeUsers[nextIndex(currentIndex, activeUsers.size)]
+        GachaStandManager.resetStandTimer(parentTextUuid)
 
-        // 4. PDC に新しい作者の「名前」と「UUID」の両方を保存
-        pdc.set(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING, nextUser.name)
-        pdc.set(GachaStandKeys.CURRENT_AUTHOR_UUID, PersistentDataType.STRING, nextUser.uuid)
+        // 2. 現在の (作成者, ガチャ) の次を選ぶ
+        val currentIndex = candidates.indexOfFirst { (name, uuid, gacha) ->
+            val sameAuthor = if (uuid != null && currentUuidStr != null) uuid.equals(currentUuidStr, ignoreCase = true)
+            else name.equals(currentAuthor, ignoreCase = true)
+            sameAuthor && gacha.id == nowGacha
+        }
+        val (nextName, nextUuid, nextGacha) = candidates[nextIndex(currentIndex, candidates.size)]
+        val authorChanged = !nextName.equals(currentAuthor, ignoreCase = true)
+
+        // 3. PDC に新しい作者の「名前」「UUID」とガチャを保存
+        pdc.set(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING, nextName)
+        nextUuid?.let { pdc.set(GachaStandKeys.CURRENT_AUTHOR_UUID, PersistentDataType.STRING, it) }
+        pdc.set(GachaStandKeys.CURRENT_GACHA, PersistentDataType.STRING, nextGacha.id)
+
+        // 4. 同じ作成者の別のガチャならスキンはそのまま
+        val nextUser = if (authorChanged) {
+            sessionManager.loadAllUsers().firstOrNull { it.uuid.equals(nextUuid, ignoreCase = true) }
+        } else {
+            null
+        }
 
         // 5. マネキンのスキンを適用
-        findChild<Mannequin>(GachaStandKeys.INDEX_MANNEQUIN)?.let { mannequin ->
+        if (nextUser != null) findChild<Mannequin>(GachaStandKeys.INDEX_MANNEQUIN)?.let { mannequin ->
             // 保存済みスキンがあれば即時適用（ネットワークなし）
             mannequin.profile = ResolvableProfile.resolvableProfile(SkinSupport.buildProfile(nextUser))
 
@@ -336,7 +375,12 @@ class GachaStandController(val parentTextUuid: UUID) {
             }
         }
 
-        showFirstModelOrEmpty(nextUser.name)
+        showFirstModelOrEmpty(nextName)
+
+        // ガチャを複数持っている作成者なら、どのガチャになったかを知らせる
+        if (settings.listGachas(nextName).size > 1) {
+            player.sendActionBar("§f$nextName §7- §d${nextGacha.name}")
+        }
 
         player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.2f)
         return true
@@ -363,7 +407,7 @@ class GachaStandController(val parentTextUuid: UUID) {
         val currentModelId = pdc.get(GachaStandKeys.CURRENT_MODEL_ID, PersistentDataType.STRING) ?: ""
 
         // プレビュー除外のモデルは切り替え表示の対象外 (抽選には含まれる)
-        val models = previewModels(author)
+        val models = previewModels(author, currentGacha(pdc))
         if (models.isEmpty()) return false
 
         val currentIndex = models.indexOfFirst { it.modelId.equals(currentModelId, ignoreCase = true) }
@@ -380,7 +424,7 @@ class GachaStandController(val parentTextUuid: UUID) {
         GachaStandManager.resetStandTimer(parentTextUuid)
 
         // excludeFromPreview に関係なく全モデルを取得
-        val models = drawer.validModels(author)
+        val models = drawer.validModels(author, currentGacha())
 
         if (models.isEmpty()) {
             player.sendActionBar("§c表示できるモデルがありません。")
@@ -444,7 +488,7 @@ class GachaStandController(val parentTextUuid: UUID) {
         updateExecuteButton(BUTTON_DISABLED)
         updateRarityTag(null)
 
-        val price = GachaStandManager.gachaSettingManager.loadPrice(author)
+        val price = GachaStandManager.gachaSettingManager.loadPrice(author, currentGacha())
         updateInfoBoard(
             "§f[§eガチャ情報§f]                                                   \n§f作成者: §b$author\n§f価格: §a$price PEN\n\n§c(有効なモデル未登録)"
         )
@@ -452,7 +496,7 @@ class GachaStandController(val parentTextUuid: UUID) {
 
     /** 作成者の最初の有効モデルを表示。無ければ「未登録」表示 */
     fun showFirstModelOrEmpty(author: String) {
-        val all = drawer.validModels(author)
+        val all = drawer.validModels(author, currentGacha())
         val first = all.firstOrNull { !it.excludeFromPreview }
         when {
             first != null -> applyModelData(first)
@@ -462,8 +506,8 @@ class GachaStandController(val parentTextUuid: UUID) {
     }
 
     /** プレビューに出してよいモデル (excludeFromPreview = false) だけ */
-    private fun previewModels(author: String): List<RegisteredModelData> =
-        drawer.validModels(author).filter { !it.excludeFromPreview }
+    private fun previewModels(author: String, gacha: String): List<RegisteredModelData> =
+        drawer.validModels(author, gacha).filter { !it.excludeFromPreview }
 
     /** モデルはあるが全てプレビュー除外のとき: 「？」表示にする */
     private fun showAllHidden() {
@@ -494,12 +538,13 @@ class GachaStandController(val parentTextUuid: UUID) {
         val author = parent.persistentDataContainer
             .get(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING) ?: "Unknown"
 
-        val price = GachaStandManager.gachaSettingManager.loadSettings(author).price
+        val gacha = currentGacha(parent.persistentDataContainer)
+        val price = GachaStandManager.gachaSettingManager.loadSettings(author, gacha).price
 
         // レア度ごとのモデル数
-        val countByRarity = drawer.validModels(author).groupingBy { it.rarity }.eachCount()
+        val countByRarity = drawer.validModels(author, gacha).groupingBy { it.rarity }.eachCount()
 
-        val oddsText = drawer.odds(author)
+        val oddsText = drawer.odds(author, gacha)
             .filter { it.rarity != ModelRarity.MISS }
             .joinToString("\n") { odds ->
                 val percent = String.format(Locale.ROOT, "%5.1f%%", odds.percent)
@@ -531,6 +576,12 @@ class GachaStandController(val parentTextUuid: UUID) {
         val text = buildString {
             appendLine(padTo("§f[§eガチャ情報§f]", lineWidth - 10))   // 幅を固定
             appendLine(wrapText("§f作成者: §b$author", textWidth))
+            // ガチャを複数持っている作成者のときだけ、どのガチャかを出す
+            val gachas = GachaStandManager.gachaSettingManager.listGachas(author)
+            if (gachas.size > 1) {
+                val gachaName = gachas.firstOrNull { it.id == gacha }?.name ?: GachaSettingManager.DEFAULT_MAIN_NAME
+                appendLine(wrapText("§fガチャ: §d$gachaName", textWidth))
+            }
             appendLine("§fガチャ1回: §a$price PEN")
             appendLine()
             appendLine("§f[§6排出確率§f]")
@@ -626,8 +677,11 @@ class GachaStandController(val parentTextUuid: UUID) {
         mannequin.profile = ResolvableProfile.resolvableProfile(player.playerProfile)
 
         val authorName = sessionManager?.getPlayerName(player.uniqueId) ?: player.name
-        getParentEntity()?.persistentDataContainer
-            ?.set(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING, authorName)
+        getParentEntity()?.persistentDataContainer?.let { pdc ->
+            pdc.set(GachaStandKeys.CURRENT_AUTHOR, PersistentDataType.STRING, authorName)
+            // 作成者が変わったらメインのガチャから
+            pdc.remove(GachaStandKeys.CURRENT_GACHA)
+        }
         return true
     }
 
@@ -711,7 +765,7 @@ class GachaStandController(val parentTextUuid: UUID) {
         val tokens = raw.split(",")
         if (tokens.isEmpty()) return null
         val pos = (executeTick / ROULETTE_INTERVAL_TICKS) % tokens.size
-        return drawer.restore(author, tokens[pos])
+        return drawer.restore(author, currentGacha(pdc), tokens[pos])
     }
 
     private fun playDenySound(player: Player) {

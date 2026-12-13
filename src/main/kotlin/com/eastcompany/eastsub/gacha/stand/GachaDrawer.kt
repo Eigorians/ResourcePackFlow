@@ -47,17 +47,18 @@ class GachaDrawer(
     private val random: Random = Random.Default
 ) {
 
-    fun validModels(author: String): List<RegisteredModelData> =
-        modelConfigManager.loadModelsByAuthor(author).values.filter { it.rarity.isDrawable() }
+    /** そのガチャで抽選の対象になるモデル */
+    fun validModels(author: String, gacha: String): List<RegisteredModelData> =
+        modelConfigManager.loadModelsByAuthor(author).values.filter { it.rarity.isDrawable() && it.gachaId == gacha }
 
-    fun findModel(author: String, modelId: String): RegisteredModelData? =
-        validModels(author).firstOrNull { it.modelId.equals(modelId, ignoreCase = true) }
+    fun findModel(author: String, gacha: String, modelId: String): RegisteredModelData? =
+        validModels(author, gacha).firstOrNull { it.modelId.equals(modelId, ignoreCase = true) }
 
-    fun draw(author: String): DrawResult {
-        val models = validModels(author)
+    fun draw(author: String, gacha: String): DrawResult {
+        val models = validModels(author, gacha)
         if (models.isEmpty()) return DrawResult.NoModels
 
-        val table = buildTable(author, models)
+        val table = buildTable(author, gacha, models)
         // 重みが全て未設定なら均等に当てる
         if (table.total <= 0) return DrawResult.Win(models.random(random))
 
@@ -72,11 +73,11 @@ class GachaDrawer(
     }
 
     /** 実際の抽選と同じ前提での排出確率（登録済みのレア度のみ。MISS は最後） */
-    fun odds(author: String): List<RarityOdds> {
-        val models = validModels(author)
+    fun odds(author: String, gacha: String): List<RarityOdds> {
+        val models = validModels(author, gacha)
         if (models.isEmpty()) return emptyList()
 
-        val table = buildTable(author, models)
+        val table = buildTable(author, gacha, models)
         if (table.total <= 0) return emptyList()
 
         val result = table.rarityWeights.map { (rarity, weight) ->
@@ -89,11 +90,11 @@ class GachaDrawer(
     }
 
     /** PDC に保存したトークンから抽選結果を復元する。復元できなければ null */
-    fun restore(author: String, token: String): DrawResult? = when {
+    fun restore(author: String, gacha: String, token: String): DrawResult? = when {
         token == "miss" -> DrawResult.Miss
         token == "none" -> DrawResult.NoModels
         token.startsWith("model:") ->
-            findModel(author, token.removePrefix("model:"))?.let { DrawResult.Win(it) }
+            findModel(author, gacha, token.removePrefix("model:"))?.let { DrawResult.Win(it) }
         else -> null
     }
 
@@ -105,8 +106,8 @@ class GachaDrawer(
         val total: Int = rarityWeights.sumOf { it.second } + missWeight
     }
 
-    private fun buildTable(author: String, models: List<RegisteredModelData>): Table {
-        val weights = settingManager.loadSettings(author).weights
+    private fun buildTable(author: String, gacha: String, models: List<RegisteredModelData>): Table {
+        val weights = settingManager.loadSettings(author, gacha).weights
         val groups = models.groupBy { it.rarity }
         val rarityWeights = groups.keys
             .sortedBy { it.ordinal }
@@ -117,11 +118,11 @@ class GachaDrawer(
     }
 
     /** 目押し用のリール。レア度の重みに比例してコマを配分し、シャッフルする */
-    fun buildReel(author: String, size: Int = 100): List<DrawResult> {
-        val models = validModels(author)
+    fun buildReel(author: String, gacha: String, size: Int = 100): List<DrawResult> {
+        val models = validModels(author, gacha)
         if (models.isEmpty()) return emptyList()
 
-        val table = buildTable(author, models)
+        val table = buildTable(author, gacha, models)
         if (table.total <= 0) return models.shuffled(random).map { DrawResult.Win(it) }
 
         val reel = mutableListOf<DrawResult>()

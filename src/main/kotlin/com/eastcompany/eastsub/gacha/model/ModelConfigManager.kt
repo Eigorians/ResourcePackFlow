@@ -333,6 +333,21 @@ class ModelConfigManager(
         return saveModel(authorName, updatedData)
     }
 
+    /** モデルを別のガチャへ移す（メインへ移すときは null で保存する） */
+    fun moveModelToGacha(authorName: String, modelId: String, gacha: String): Boolean {
+        val currentData = getModel(authorName, modelId) ?: return false
+        val target = gacha.takeIf { it != GachaSettingManager.MAIN_GACHA }
+        if (currentData.gacha == target) return true
+        return saveModel(authorName, currentData.copy(gacha = target))
+    }
+
+    /** あるガチャに入っているモデルを全て別のガチャへ移す（ガチャ削除時） */
+    fun moveAllModels(authorName: String, from: String, to: String): Boolean =
+        loadModelsByAuthor(authorName).values
+            .filter { it.gachaId == from }
+            .map { it.modelId }
+            .all { moveModelToGacha(authorName, it, to) }
+
     @Synchronized
     fun reloadConfig() {
         cache.clear()

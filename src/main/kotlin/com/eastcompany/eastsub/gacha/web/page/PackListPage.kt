@@ -1,6 +1,8 @@
 package com.eastcompany.eastsub.gacha.web.page
 
 import com.eastcompany.eastsub.gacha.api.VaultHook
+import com.eastcompany.eastsub.gacha.model.GachaInfo
+import com.eastcompany.eastsub.gacha.model.GachaSettingManager
 import com.eastcompany.eastsub.gacha.model.ModelRarity
 import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.gacha.web.template.WebHtmlTemplates
@@ -11,8 +13,13 @@ object PackListPage {
         playerName: String,
         models: List<RegisteredModelData>,
         savedWeights: Map<String, Int> = emptyMap(),
-        currentPrice: Int = VaultHook.GachaConfig.DEFAULT_COST
+        currentPrice: Int = VaultHook.GachaConfig.DEFAULT_COST,
+        gachas: List<GachaInfo> = listOf(GachaInfo(GachaSettingManager.MAIN_GACHA, GachaSettingManager.DEFAULT_MAIN_NAME)),
+        currentGacha: String = GachaSettingManager.MAIN_GACHA,
+        modelCounts: Map<String, Int> = emptyMap()
     ): String {
+        val gachaTabsHtml = renderGachaTabs(gachas, currentGacha, modelCounts)
+        val currentGachaName = gachas.firstOrNull { it.id == currentGacha }?.name ?: GachaSettingManager.DEFAULT_MAIN_NAME
         val groupedModels = models.groupBy { it.rarity }
 
         val defaultRarities = listOf(
@@ -347,6 +354,81 @@ object PackListPage {
                 .modal-box {
                     background: #fff; padding: 20px 24px; border-radius: 8px; width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
                 }
+                .gacha-tabs {
+                    display: flex !important;
+                    flex-wrap: wrap !important;
+                    align-items: center !important;
+                    gap: 6px !important;
+                    margin-bottom: 14px !important;
+                }
+
+                .gacha-tab {
+                    display: inline-flex !important;
+                    align-items: center !important;
+                    gap: 6px !important;
+                    height: 34px !important;
+                    padding: 0 14px !important;
+                    border: 1px solid #ced4da !important;
+                    border-radius: 17px !important;
+                    background: #f8f9fa !important;
+                    color: #495057 !important;
+                    font-size: 0.88rem !important;
+                    font-weight: bold !important;
+                    text-decoration: none !important;
+                    white-space: nowrap !important;
+                }
+
+                .gacha-tab:hover {
+                    border-color: #007bff !important;
+                }
+
+                .gacha-tab.active {
+                    background: #007bff !important;
+                    border-color: #007bff !important;
+                    color: #fff !important;
+                }
+
+                .gacha-tab.drag-over {
+                    background: #e7f5ff !important;
+                    border: 2px dashed #007bff !important;
+                    color: #1971c2 !important;
+                }
+
+                .gacha-tab-count {
+                    font-size: 0.75rem !important;
+                    opacity: 0.8 !important;
+                }
+
+                .gacha-tab-new {
+                    border-style: dashed !important;
+                    background: #fff !important;
+                    cursor: pointer !important;
+                }
+
+                .gacha-tab-tools {
+                    display: flex !important;
+                    align-items: center !important;
+                    gap: 6px !important;
+                    margin-left: auto !important;
+                    font-size: 0.8rem !important;
+                    color: #6c757d !important;
+                }
+
+                .gacha-tool-btn {
+                    height: 28px !important;
+                    padding: 0 10px !important;
+                    border: 1px solid #ced4da !important;
+                    border-radius: 4px !important;
+                    background: #fff !important;
+                    font-size: 0.8rem !important;
+                    cursor: pointer !important;
+                }
+
+                .gacha-tool-btn.danger {
+                    color: #dc3545 !important;
+                    border-color: #f1aeb5 !important;
+                }
+
             </style>
 
             <div class="list-card-root">
@@ -365,10 +447,12 @@ object PackListPage {
                     </div>
                 </div>
 
+                $gachaTabsHtml
+
                 <!-- プレイヤー単位のガチャ金額設定パネル -->
                 <div class="price-setting-panel">
                     <label style="font-weight: bold; font-size: 0.95rem; color: #212529; white-space: nowrap;">
-                        💰 あなたのガチャ1回あたりの金額 (最低 ${VaultHook.GachaConfig.DEFAULT_COST} 以上):
+                        💰 「${esc(currentGachaName)}」1回あたりの金額 (最低 ${VaultHook.GachaConfig.DEFAULT_COST} 以上):
                     </label>
                     <input type="number" id="globalPriceInput" class="price-input-style" value="$currentPrice" min="10" step="1" oninput="onPriceInputChange()">
                     <span style="font-size: 0.85rem; color: #6c757d;"> Pen</span>
@@ -400,6 +484,8 @@ object PackListPage {
             </div>
 
             <script>
+                const CURRENT_GACHA = '$currentGacha';
+                const GACHA_QUERY = '?gacha=' + encodeURIComponent(CURRENT_GACHA);
                 let draggedCard = null;
                 let autoSaveTimer = null;
                 let autoSavePriceTimer = null;
@@ -438,7 +524,7 @@ object PackListPage {
                     const params = new URLSearchParams();
                     params.append('price', priceVal);
 
-                    fetch('/list/update-price', {
+                    fetch('/list/update-price' + GACHA_QUERY, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
                         body: params.toString()
@@ -508,7 +594,7 @@ object PackListPage {
                         }
                     });
 
-                    fetch('/list/update-weights', {
+                    fetch('/list/update-weights' + GACHA_QUERY, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(weightsMap)
@@ -670,10 +756,142 @@ object PackListPage {
                         location.reload();
                     });
                 }
+                // ---------------- ガチャの追加・名前変更・削除 ----------------
+
+                function postForm(url, data) {
+                    const params = new URLSearchParams();
+                    Object.keys(data).forEach(k => params.append(k, data[k]));
+                    return fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                        body: params.toString()
+                    }).then(res => res.text().then(text => ({ ok: res.ok, text: text })));
+                }
+
+                function createGacha() {
+                    const name = prompt("新しいガチャの名前を入力してください");
+                    if (name === null || name.trim() === '') return;
+
+                    postForm('/list/create-gacha', { name: name.trim() }).then(r => {
+                        if (r.ok) location.href = '/list?gacha=' + encodeURIComponent(r.text);
+                        else alert(r.text);
+                    }).catch(() => alert("通信エラーが発生しました。"));
+                }
+
+                function renameGacha(currentName) {
+                    const name = prompt("ガチャの新しい名前を入力してください", currentName);
+                    if (name === null || name.trim() === '' || name.trim() === currentName) return;
+
+                    postForm('/list/rename-gacha', { gacha: CURRENT_GACHA, name: name.trim() }).then(r => {
+                        if (r.ok) location.reload();
+                        else alert(r.text);
+                    }).catch(() => alert("通信エラーが発生しました。"));
+                }
+
+                function deleteGacha(currentName) {
+                    if (!confirm("ガチャ「" + currentName + "」を削除しますか？\n（入っていたモデルはメインのガチャへ移動します。金額と確率の設定は消えます）")) return;
+
+                    postForm('/list/delete-gacha', { gacha: CURRENT_GACHA }).then(r => {
+                        if (r.ok) location.href = '/list?gacha=main';
+                        else alert(r.text);
+                    }).catch(() => alert("通信エラーが発生しました。"));
+                }
+
+                // モデルを別のガチャのタブへドラッグすると、そのガチャへ移動する
+                document.querySelectorAll('.gacha-tab[data-gacha]').forEach(tab => {
+                    if (tab.dataset.gacha === CURRENT_GACHA) return;
+
+                    tab.addEventListener('dragover', (e) => {
+                        if (!draggedCard) return;
+                        e.preventDefault();
+                        tab.classList.add('drag-over');
+                    });
+
+                    tab.addEventListener('dragleave', () => tab.classList.remove('drag-over'));
+
+                    tab.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        tab.classList.remove('drag-over');
+                        if (!draggedCard) return;
+
+                        const chip = draggedCard;
+                        postForm('/list/move-model', { modelId: chip.dataset.modelId, to: tab.dataset.gacha }).then(r => {
+                            if (!r.ok) {
+                                alert(r.text);
+                                return;
+                            }
+                            chip.remove();
+                            const from = document.querySelector('.gacha-tab[data-gacha="' + CURRENT_GACHA + '"] .gacha-tab-count');
+                            const to = tab.querySelector('.gacha-tab-count');
+                            if (from) from.textContent = Math.max(0, (parseInt(from.textContent) || 0) - 1);
+                            if (to) to.textContent = (parseInt(to.textContent) || 0) + 1;
+                        }).catch(() => alert("通信エラーが発生しました。"));
+                    });
+                });
+
             </script>
         """.trimIndent()
 
         return WebHtmlTemplates.renderPage("Model List - ResourcePackFlow", playerName, body)
+    }
+
+    /** ガチャの切り替えタブ。モデルを別のタブへドラッグすると移動できる */
+    private fun renderGachaTabs(gachas: List<GachaInfo>, currentGacha: String, modelCounts: Map<String, Int>): String {
+        val tabs = gachas.joinToString("\n") { g ->
+            val active = if (g.id == currentGacha) " active" else ""
+            val count = modelCounts[g.id] ?: 0
+            """<a class="gacha-tab$active" data-gacha="${g.id}" href="/list?gacha=${g.id}" title="モデルをここへドラッグすると、このガチャへ移動します">${esc(g.name)} <span class="gacha-tab-count">$count</span></a>"""
+        }
+
+        val currentName = gachas.firstOrNull { it.id == currentGacha }?.name ?: GachaSettingManager.DEFAULT_MAIN_NAME
+        val nameArg = jsString(currentName)
+        val deleteButton = if (currentGacha != GachaSettingManager.MAIN_GACHA) {
+            """<button type="button" class="gacha-tool-btn danger" onclick="deleteGacha($nameArg)">このガチャを削除</button>"""
+        } else {
+            ""
+        }
+        val newButton = if (gachas.size < GachaSettingManager.MAX_GACHAS) {
+            """<button type="button" class="gacha-tab gacha-tab-new" onclick="createGacha()">+ 新しいガチャ</button>"""
+        } else {
+            ""
+        }
+
+        return """
+            <div class="gacha-tabs">
+                $tabs
+                $newButton
+                <div class="gacha-tab-tools">
+                    <span>モデルはタブへドラッグで移動</span>
+                    <button type="button" class="gacha-tool-btn" onclick="renameGacha($nameArg)">名前を変更</button>
+                    $deleteButton
+                </div>
+            </div>
+        """.trimIndent()
+    }
+
+    private fun esc(s: String): String = s
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+
+    /** onclick 属性の中に置く JavaScript の文字列 ("..." を HTML エスケープ済み) */
+    private fun jsString(s: String): String {
+        val js = buildString {
+            append('"')
+            for (c in s) {
+                when {
+                    c == '\\' -> append("\\\\")
+                    c == '"' -> append("\\\"")
+                    c.code < 0x20 || c == '<' || c == '>' || c == '&' || c == '\'' ->
+                        append("\\u").append(String.format("%04x", c.code))
+                    else -> append(c)
+                }
+            }
+            append('"')
+        }
+        return esc(js)
     }
 
     private fun renderTierSection(rarityName: String, models: List<RegisteredModelData>, initialWeight: Int): String {

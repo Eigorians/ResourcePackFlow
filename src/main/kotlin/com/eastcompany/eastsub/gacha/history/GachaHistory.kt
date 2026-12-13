@@ -48,7 +48,9 @@ object GachaHistory {
         val modelId: String? = null,
         val itemName: String? = null,
         val rarity: String? = null,
-        val earned: Double = 0.0
+        val earned: Double = 0.0,
+        /** どのガチャで回したか（メインだけの作成者や以前の履歴は null） */
+        val gachaName: String? = null
     )
 
     /**
@@ -182,7 +184,8 @@ object GachaHistory {
         earned: Double,
         modelId: String? = null,
         itemName: String? = null,
-        rarity: String? = null
+        rarity: String? = null,
+        gachaName: String? = null
     ) {
         val name = authorName
             .takeIf { it.isNotBlank() }
@@ -199,7 +202,8 @@ object GachaHistory {
             modelId = modelId,
             itemName = itemName,
             rarity = rarity,
-            earned = earned
+            earned = earned,
+            gachaName = gachaName
         )
 
         val json: String

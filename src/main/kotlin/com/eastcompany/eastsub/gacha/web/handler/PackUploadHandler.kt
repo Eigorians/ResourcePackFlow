@@ -7,6 +7,8 @@ import com.eastcompany.eastsub.resourcePackFlow.ResourcePackFlow
 import com.eastcompany.eastsub.gacha.model.PackJsonUpdater
 import com.eastcompany.eastsub.gacha.web.form.MultipartParser
 import com.eastcompany.eastsub.gacha.web.page.PackUploadPage
+import com.eastcompany.eastsub.gacha.model.GachaSettingManager
+import com.eastcompany.eastsub.gacha.web.session.GachaSelection
 import com.eastcompany.eastsub.gacha.web.session.ResourcePackSessionManager
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -22,7 +24,9 @@ import java.nio.charset.StandardCharsets
 class PackUploadHandler(
     private val plugin: ResourcePackFlow,
     private val authManager: ResourcePackSessionManager,
-    private val modelConfigManager: ModelConfigManager
+    private val modelConfigManager: ModelConfigManager,
+    /** 一覧画面で開いていたガチャに新しいモデルを入れるため */
+    private val gachaSettingManager: GachaSettingManager? = null
 ) : HttpHandler {
 
     private val maxFileSizeBytes: Long = 10 * 1024 * 1024 // 10MB
@@ -82,7 +86,7 @@ class PackUploadHandler(
 
     private fun handleGet(exchange: HttpExchange, playerUuid: java.util.UUID) {
         val playerName = authManager.getPlayerName(playerUuid)
-        val html = PackUploadPage.render(playerName).toByteArray(Charsets.UTF_8)
+        val html = PackUploadPage.render(playerName, GachaSelection.targetName(exchange, playerName, gachaSettingManager)).toByteArray(Charsets.UTF_8)
 
         exchange.responseHeaders.set("Content-Type", "text/html; charset=utf-8")
         exchange.sendResponseHeaders(200, html.size.toLong())
@@ -316,6 +320,10 @@ class PackUploadHandler(
                 plugin.logger.info("テクスチャを保存しました: ${destinationPngFile.absolutePath}")
             }
 
+            // 上書き登録なら元のガチャのまま、新規なら一覧で開いていたガチャへ
+            val uploadGacha = modelConfigManager.getModel(playerName, safeModelId)?.gacha
+                ?: GachaSelection.forNewModel(exchange, playerName, gachaSettingManager)
+
             // --- 📄 config/初回ユーザー名.json へメタデータの保存 ---
             // key は fullAddedKey（例: "gacha:steve/my_model"）をそのまま保存する
             val registeredModelData = RegisteredModelData(
@@ -328,7 +336,8 @@ class PackUploadHandler(
                 key = fullAddedKey,
                 modelPath = "gacha/models/$pathOwner/$safeModelId.json",
                 itemPath = if (slotType == "item_model") "gacha/items/$pathOwner/$safeModelId.json" else "minecraft/items/$targetBaseItem.json",
-                texturePaths = savedTexturePaths
+                texturePaths = savedTexturePaths,
+                gacha = uploadGacha
             )
 
             val isConfigSaved = modelConfigManager.saveModel(playerName, registeredModelData)

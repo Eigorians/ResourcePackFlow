@@ -17,10 +17,11 @@ object ExistingItemPage {
             }
     }
 
-    fun render(playerName: String): String {
+    fun render(playerName: String, targetGacha: String? = null): String {
         val body = """
             <div style="max-width:700px;background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
                 <h2 style="margin-top:0;">既存アイテム登録画面</h2>
+                ${targetGachaNote(targetGacha)}
 
                 <div style="background:#e7f1ff;border:1px solid #b8daff;color:#004085;padding:12px;border-radius:4px;margin-bottom:20px;">
                     resourcepack 内に配置済みのアイテムを選んで、ガチャに追加します。<b>ファイルのアップロードは行いません。</b><br>
@@ -707,5 +708,14 @@ object ExistingItemPage {
             playerName,
             body
         )
+    }
+
+    /** ガチャを複数持つ作成者に、どのガチャへ登録されるかを見せる */
+    private fun targetGachaNote(targetGacha: String?): String {
+        targetGacha ?: return ""
+        val name = targetGacha
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;")
+        return """<div style="background:#e7f5ff;border:1px solid #a5d8ff;color:#1971c2;padding:10px 12px;border-radius:4px;margin-bottom:16px;">登録先のガチャ: <b>$name</b>（モデル一覧の上のタブで切り替えられます）</div>"""
     }
 }

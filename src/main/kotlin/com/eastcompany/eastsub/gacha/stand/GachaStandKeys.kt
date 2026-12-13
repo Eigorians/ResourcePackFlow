@@ -21,6 +21,9 @@ object GachaStandKeys {
     val CURRENT_AUTHOR_UUID = NamespacedKey("gacha", "current_author_uuid") // 追加
     val CURRENT_MODEL_ID = NamespacedKey("gacha", "current_model_id")
 
+    /** 表示中の作成者のうち、どのガチャか（無ければメイン） */
+    val CURRENT_GACHA = NamespacedKey("gacha", "current_gacha")
+
     // ガチャ実行状態
     val IS_EXECUTING = NamespacedKey("gacha", "is_executing")
     val EXECUTE_TICK = NamespacedKey("gacha", "execute_tick")

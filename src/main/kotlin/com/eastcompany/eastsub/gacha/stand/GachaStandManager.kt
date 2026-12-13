@@ -150,7 +150,7 @@ object GachaStandManager {
                     val firstModel = modelConfigManager
                         .loadModelsByPlayerUuid(ownerUuid)
                         .values
-                        .firstOrNull { it.rarity.isDrawable() }
+                        .firstOrNull { it.rarity.isDrawable() && it.gachaId == GachaSettingManager.MAIN_GACHA }
 
                     if (firstModel != null) {
                         controller.applyModelData(firstModel)
