@@ -90,6 +90,24 @@ class PlayerSettingsManager(
     }
 
     // =========================
+    // Pack Load Interrupted
+    // =========================
+
+    /** 前回、リソースパックの読み込み中に切断されたか（クラッシュの疑い） */
+    fun isPackLoadInterrupted(uuid: UUID): Boolean =
+        config.getBoolean("players.$uuid.pack-load-interrupted", false)
+
+    fun setPackLoadInterrupted(uuid: UUID, interrupted: Boolean) {
+        val path = "players.$uuid.pack-load-interrupted"
+
+        // 変化がなければ保存しない（読み込み完了のたびに書き込まないため）
+        if (config.getBoolean(path, false) == interrupted) return
+
+        config.set(path, if (interrupted) true else null)
+        save()
+    }
+
+    // =========================
     // Addon Packs
     // =========================
 

@@ -61,8 +61,9 @@ class PlayerJoinListener(
                 /*
                  * サーバー設定を最優先。
                  * 個人設定に関係なくリソースパックを適用する。
+                 * (前回読み込み中に切断された人には、適用前に確認する)
                  */
-                plugin.resourcePackManager.applyTo(player)
+                applyOrAsk(player)
 
                 saveCurrentHash(
                     player,
@@ -112,7 +113,7 @@ class PlayerJoinListener(
         when (autoApplyMode) {
 
             AutoApplyMode.APPLY -> {
-                plugin.resourcePackManager.applyTo(player)
+                applyOrAsk(player)
             }
 
             AutoApplyMode.MESSAGE -> {
@@ -144,6 +145,19 @@ class PlayerJoinListener(
             player,
             currentHash
         )
+    }
+
+    /**
+     * 自動適用。ただし前回パックの読み込み中に切断された人（クラッシュの疑い）には、
+     * 同じことの繰り返しにならないよう、送る前に読み込み方を選んでもらう。
+     */
+    private fun applyOrAsk(player: Player) {
+        if (plugin.playerSettingsManager.isPackLoadInterrupted(player.uniqueId)) {
+            PackLoadMonitor.sendPrompt(plugin, player)
+            return
+        }
+
+        plugin.resourcePackManager.applyTo(player)
     }
 
     private fun saveCurrentHash(

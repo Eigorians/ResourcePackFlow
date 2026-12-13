@@ -18,6 +18,7 @@ class ResourcePackCommand(
     private val help = ResourcePackHelp()
     private val addonCommand = AddonCommand(plugin)
     private val downloadCommand = DownloadCommand(plugin)
+    private val safeLoadCommand = SafeLoadCommand(plugin)
 
     override fun onCommand(
         sender: CommandSender,
@@ -39,6 +40,7 @@ class ResourcePackCommand(
             "setting" -> handleSetting(sender)
             "addon" -> addonCommand.execute(sender, args)
             "download" -> downloadCommand.execute(sender)
+            "safe" -> safeLoadCommand.execute(sender, args)
             "help" -> {
                 val page = args.getOrNull(1)?.toIntOrNull()
                 help.send(sender, page)

@@ -8,6 +8,7 @@ import com.eastcompany.eastsub.resourcePackFlow.config.ConfigManager
 import com.eastcompany.eastsub.resourcePackFlow.config.PlayerSettingsManager
 import com.eastcompany.eastsub.resourcePackFlow.gui.PlayerSettingsGui
 import com.eastcompany.eastsub.resourcePackFlow.http.PackHttpServer
+import com.eastcompany.eastsub.resourcePackFlow.listener.PackLoadMonitor
 import com.eastcompany.eastsub.resourcePackFlow.listener.PlayerJoinListener
 import com.eastcompany.eastsub.resourcePackFlow.pack.ResourcePackManager
 import org.bukkit.plugin.java.JavaPlugin
@@ -88,6 +89,7 @@ class ResourcePackFlow : JavaPlugin() {
         playerSettingsGui = PlayerSettingsGui(this)
         server.pluginManager.registerEvents(playerSettingsGui, this)
         server.pluginManager.registerEvents(PlayerJoinListener(this), this)
+        server.pluginManager.registerEvents(PackLoadMonitor(this), this)
     }
 
     /**
