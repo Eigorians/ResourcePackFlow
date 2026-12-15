@@ -133,6 +133,7 @@ class ModelConfigManager(
             file.writeText(jsonText, StandardCharsets.UTF_8)
 
             cache[authorName] = currentMap
+            notifyChange(authorName)
             return true
         } catch (e: Exception) {
             plugin.logger.warning("config/$authorName.json への書き込みに失敗しました: ${e.message}")
@@ -188,6 +189,7 @@ class ModelConfigManager(
                     "モデルデータ ($modelId) および関連リソースファイルを完全に物理削除しました。"
                 )
             }
+            notifyChange(authorName)
             return true
 
         } catch (e: Exception) {
@@ -353,6 +355,19 @@ class ModelConfigManager(
         cache.clear()
         plugin.logger.info("モデル設定のキャッシュをクリアしました。次回アクセス時に再読み込みします。")
     }
+    /** モデルが保存・削除されたときに作成者名で呼ばれる (Wiki のガチャ一覧の更新用) */
+    @Volatile
+    var onChange: ((String) -> Unit)? = null
+
+    /** 通知先でエラーが起きても、保存そのものは成功扱いのままにする */
+    private fun notifyChange(authorName: String) {
+        try {
+            onChange?.invoke(authorName)
+        } catch (e: Exception) {
+            plugin.logger.warning("モデルの変更の通知に失敗しました: ${e.message}")
+        }
+    }
+
     fun getAllAuthorNames(): List<String> {
         val dir = configDir
 

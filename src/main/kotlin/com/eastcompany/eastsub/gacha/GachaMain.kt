@@ -23,6 +23,8 @@ import com.eastcompany.eastsub.gacha.web.handler.PackLoginHandler
 import com.eastcompany.eastsub.gacha.web.handler.PackSettingsIoHandler
 import com.eastcompany.eastsub.gacha.web.handler.PackUploadHandler
 import com.eastcompany.eastsub.gacha.web.session.ResourcePackSessionManager
+import com.eastcompany.eastsub.gacha.wiki.GachaWikiPages
+import com.eastcompany.eastsub.gacha.wiki.GachaWikiPublisher
 
 class GachaMain(
     private val plugin: ResourcePackFlow,
@@ -106,6 +108,16 @@ class GachaMain(
         )
 
         GachaStandManager.reloadStands()
+
+        // PlugWiki のガチャ一覧: 中身が変わったら30秒後にまとめて送る (起動時にも全員分を送る)
+        val wikiPublisher = GachaWikiPublisher(
+            plugin,
+            modelConfigManager,
+            GachaWikiPages(gachaSettingManager, GachaStandManager.drawer)
+        ) { plugin.wiki }
+        modelConfigManager.onChange = wikiPublisher::changed
+        gachaSettingManager.onChange = wikiPublisher::changed
+        wikiPublisher.publishAll()
 
         plugin.server.pluginManager.registerEvents(
             GachaStandListener(authManager),

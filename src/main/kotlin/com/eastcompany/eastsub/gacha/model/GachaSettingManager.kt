@@ -141,6 +141,7 @@ class GachaSettingManager(
             file.parentFile?.mkdirs()
             val json = gson.toJson(targetSettings)
             file.writeText(json, StandardCharsets.UTF_8)
+            notifyChange(playerName)
             true
         } catch (e: Exception) {
             logger.severe("${file.name} への保存に失敗しました: ${e.message}")
@@ -214,6 +215,7 @@ class GachaSettingManager(
             file.parentFile?.mkdirs()
             file.writeText(gson.toJson(stored), StandardCharsets.UTF_8)
             gachaCache[playerName.lowercase()] = stored
+            notifyChange(playerName)
             true
         } catch (e: Exception) {
             logger.severe("${file.name} (ガチャ一覧) の保存に失敗しました: ${e.message}")
@@ -288,6 +290,19 @@ class GachaSettingManager(
 
         settingsFile(playerName, gacha).delete()
         return true
+    }
+
+    /** 金額・確率・ガチャの一覧が保存されたときに作成者名で呼ばれる (Wiki のガチャ一覧の更新用) */
+    @Volatile
+    var onChange: ((String) -> Unit)? = null
+
+    /** 通知先でエラーが起きても、保存そのものは成功扱いのままにする */
+    private fun notifyChange(playerName: String) {
+        try {
+            onChange?.invoke(playerName)
+        } catch (e: Exception) {
+            logger.warning("ガチャ設定の変更の通知に失敗しました: ${e.message}")
+        }
     }
 
     fun isValidId(gacha: String): Boolean = gacha == MAIN_GACHA || gacha.matches(ID_REGEX)
