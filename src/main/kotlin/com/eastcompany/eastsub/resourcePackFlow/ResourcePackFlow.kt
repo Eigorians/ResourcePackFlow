@@ -11,6 +11,7 @@ import com.eastcompany.eastsub.resourcePackFlow.http.PackHttpServer
 import com.eastcompany.eastsub.resourcePackFlow.listener.PackLoadMonitor
 import com.eastcompany.eastsub.resourcePackFlow.listener.PlayerJoinListener
 import com.eastcompany.eastsub.resourcePackFlow.pack.ResourcePackManager
+import com.eastcompany.eastsub.resourcePackFlow.wiki.PlugWikiClient
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
 import java.util.jar.JarFile
@@ -36,6 +37,10 @@ class ResourcePackFlow : JavaPlugin() {
         private set
 
     lateinit var gachaMain: GachaMain
+        private set
+
+    /** PlugWiki へページを送る (PlugWiki が無いサーバーでは何もしない) */
+    var wiki: PlugWikiClient? = null
         private set
 
     override fun onEnable() {
@@ -67,6 +72,9 @@ class ResourcePackFlow : JavaPlugin() {
         // 6. ガチャサブシステムの初期化
         gachaMain = GachaMain(this, packHttpServer)
         gachaMain.init()
+
+        // 7. 同じサーバーに PlugWiki があれば、jar の wiki/ のページ (説明・更新履歴) を送る
+        wiki = PlugWikiClient(this, config.getString("wiki-root", name) ?: name).also { it.publishResources() }
 
         logger.info("ResourcePackFlow が有効になりました。")
     }
@@ -165,6 +173,8 @@ class ResourcePackFlow : JavaPlugin() {
         if (::gachaMain.isInitialized) {
             gachaMain.shutdown()
         }
+
+        wiki?.close()
 
         logger.info("ResourcePackFlow が無効になりました。")
     }

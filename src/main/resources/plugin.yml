@@ -4,6 +4,7 @@ main: com.eastcompany.eastsub.resourcePackFlow.ResourcePackFlow
 api-version: '1.21'
 softdepend:
   - Vault
+  - PlugWiki
 
 commands:
   resourcepack:

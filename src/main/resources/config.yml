@@ -53,3 +53,7 @@ http:
 gemini:
   api-key: ""   # 環境変数 GEMINI_API_KEY があればそちらを優先
   model: "gemini-3.5-flash-lite"
+
+# PlugWiki (同じサーバーに入っているとき) に、このプラグインの説明と更新履歴のページを送ります。
+# ここで決めた名前の下にページを置きます (例: ResourcePackFlow/更新履歴)。PlugWiki が無ければ何もしません。
+wiki-root: "ResourcePackFlow"
