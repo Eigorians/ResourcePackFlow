@@ -11,6 +11,7 @@ import com.eastcompany.eastsub.resourcePackFlow.http.PackHttpServer
 import com.eastcompany.eastsub.resourcePackFlow.listener.PackLoadMonitor
 import com.eastcompany.eastsub.resourcePackFlow.listener.PlayerJoinListener
 import com.eastcompany.eastsub.resourcePackFlow.pack.ResourcePackManager
+import com.eastcompany.eastsub.resourcePackFlow.wiki.AddonWikiPublisher
 import com.eastcompany.eastsub.resourcePackFlow.wiki.PlugWikiClient
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
@@ -41,6 +42,10 @@ class ResourcePackFlow : JavaPlugin() {
 
     /** PlugWiki へページを送る (PlugWiki が無いサーバーでは何もしない) */
     var wiki: PlugWikiClient? = null
+        private set
+
+    /** Wiki のアドオン一覧 */
+    var addonWiki: AddonWikiPublisher? = null
         private set
 
     override fun onEnable() {
@@ -75,6 +80,12 @@ class ResourcePackFlow : JavaPlugin() {
 
         // 7. 同じサーバーに PlugWiki があれば、jar の wiki/ のページ (説明・更新履歴) を送る
         wiki = PlugWikiClient(this, config.getString("wiki-root", name) ?: name).also { it.publishResources() }
+
+        // 8. アドオン一覧のページも送り、設定が変わったら送り直す
+        addonWiki = AddonWikiPublisher(this).also {
+            addonSettingsManager.onChange = it::changed
+            it.start()
+        }
 
         logger.info("ResourcePackFlow が有効になりました。")
     }

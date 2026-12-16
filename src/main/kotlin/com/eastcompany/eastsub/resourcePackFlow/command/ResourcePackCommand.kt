@@ -470,6 +470,9 @@ class ResourcePackCommand(
             plugin.gachaMain.reloadGemini()
             plugin.gachaMain.reloadHttpHandlers()
 
+            // 6. addons フォルダの変更を Wiki のアドオン一覧に反映
+            plugin.addonWiki?.publishSoon()
+
             sender.sendMessage(
                 "${ChatColor.GREEN}[ResourcePackFlow] 設定・HTTPサーバー・Geminiの再読み込みが完了しました。"
             )

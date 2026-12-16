@@ -4,7 +4,7 @@ import com.eastcompany.eastsub.gacha.model.GachaSettingManager
 import com.eastcompany.eastsub.gacha.model.ModelRarity
 import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.gacha.stand.GachaDrawer
-import org.bukkit.Material
+import com.eastcompany.eastsub.resourcePackFlow.wiki.WikiText
 import java.util.Locale
 
 /**
@@ -123,21 +123,8 @@ class GachaWikiPages(
     }
 
     companion object {
-        /** "stick" や "minecraft:diamond_sword" を :stick: の絵文字にする。アイテムでなければ null */
-        fun itemEmoji(id: String?): String? {
-            if (id.isNullOrBlank()) return null
-            val material = Material.matchMaterial(id.trim()) ?: return null
-            // ブロック専用のもの (水など) はアイテムの絵文字が無いので外す
-            if (!runCatching { material.isItem }.getOrDefault(true)) return null
-            return ":${material.key.key}:"
-        }
+        fun itemEmoji(id: String?): String? = WikiText.itemEmoji(id)
 
-        /** 表のセルに入れられる 1 行の文字にする */
-        fun cell(text: String): String = text
-            .replace(Regex("""§[0-9a-fk-orA-FK-OR]"""), "")
-            .lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" / ")
-            .replace("|", "｜")
-            .replace("[[", "［［")
-            .replace("]]", "］］")
+        fun cell(text: String): String = WikiText.cell(text)
     }
 }

@@ -22,6 +22,18 @@ class AddonSettingsManager(
 
     private var config = YamlConfiguration()
 
+    /** 設定を保存したあとに呼ばれる (Wiki のアドオン一覧を送り直すため) */
+    @Volatile
+    var onChange: (() -> Unit)? = null
+
+    private fun notifyChange() {
+        try {
+            onChange?.invoke()
+        } catch (e: Exception) {
+            plugin.logger.warning("アドオン設定の変更通知に失敗しました: $e")
+        }
+    }
+
     init {
         reload()
     }
@@ -80,6 +92,7 @@ class AddonSettingsManager(
 
         return try {
             config.save(file)
+            notifyChange()
             true
         } catch (e: Exception) {
             plugin.logger.severe("addons.yml の保存に失敗しました: ${e.message}")
