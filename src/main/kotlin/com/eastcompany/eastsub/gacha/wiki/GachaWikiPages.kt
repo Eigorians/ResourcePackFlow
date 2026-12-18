@@ -1,10 +1,12 @@
 package com.eastcompany.eastsub.gacha.wiki
 
+import com.eastcompany.eastsub.gacha.item.GachaItemBuilder
 import com.eastcompany.eastsub.gacha.model.GachaSettingManager
 import com.eastcompany.eastsub.gacha.model.ModelRarity
 import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.gacha.stand.GachaDrawer
 import com.eastcompany.eastsub.resourcePackFlow.wiki.WikiText
+import org.bukkit.NamespacedKey
 import java.util.Locale
 
 /**
@@ -19,7 +21,9 @@ import java.util.Locale
  */
 class GachaWikiPages(
     private val settings: GachaSettingManager,
-    private val drawer: GachaDrawer
+    private val drawer: GachaDrawer,
+    /** リソースパックに、このアイテム定義 (assets/<名前空間>/items/<ID>.json) があるか */
+    private val packItemExists: (NamespacedKey) -> Boolean = { false }
 ) {
 
     /** 一覧に載せるガチャ (実際に出るモデルがあるものだけ) */
@@ -159,10 +163,22 @@ class GachaWikiPages(
         return "| $name | $rarity | $desc |"
     }
 
+    /**
+     * リソースパックのモデルの絵文字 (gacha:alice/wand → :gacha.alice.wand:)。
+     * アイテム定義がパックに無いもの (custom_model_data で見た目を変えるものなど) は null
+     */
+    private fun packEmoji(m: RegisteredModelData): String? {
+        val key = runCatching { GachaItemBuilder.itemModelKey(m) }.getOrNull() ?: return null
+        if (key.namespace == NamespacedKey.MINECRAFT) return null
+        if (!runCatching { packItemExists(key) }.getOrDefault(false)) return null
+        val name = "${key.namespace}.${key.key.replace('/', '.')}"
+        return if (PACK_EMOJI.matches(name)) ":$name:" else null
+    }
+
     /** モデルの名前と説明の欄。「？」表示のモデルは明かさない */
     private fun modelCells(m: RegisteredModelData): Pair<String, String> {
         if (m.hiddenFromPreview) return "？？？" to "当選するまで非公開"
-        val icon = itemEmoji(m.baseItem) ?: itemEmoji(m.recommendedItem)
+        val icon = packEmoji(m) ?: itemEmoji(m.baseItem) ?: itemEmoji(m.recommendedItem)
         val name = (icon?.let { "$it " } ?: "") + cell(m.itemName)
         val desc = m.description?.let { cell(it) }.orEmpty()
         return name to desc
@@ -172,5 +188,7 @@ class GachaWikiPages(
         fun itemEmoji(id: String?): String? = WikiText.itemEmoji(id)
 
         fun cell(text: String): String = WikiText.cell(text)
+
+        private val PACK_EMOJI = Regex("[a-z0-9_.-]+")
     }
 }

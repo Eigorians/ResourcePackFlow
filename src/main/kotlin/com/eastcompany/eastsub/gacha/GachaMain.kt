@@ -113,7 +113,13 @@ class GachaMain(
         val wikiPublisher = GachaWikiPublisher(
             plugin,
             modelConfigManager,
-            GachaWikiPages(gachaSettingManager, GachaStandManager.drawer)
+            GachaWikiPages(gachaSettingManager, GachaStandManager.drawer) { key ->
+                // リソースパックにアイテム定義があるモデルは、Wiki でもその見た目の絵文字にする
+                java.io.File(
+                    plugin.dataFolder,
+                    "${plugin.configManager.resourcePackDirectory}/assets/${key.namespace}/items/${key.key}.json"
+                ).isFile
+            }
         ) { plugin.wiki }
         modelConfigManager.onChange = wikiPublisher::changed
         gachaSettingManager.onChange = wikiPublisher::changed
