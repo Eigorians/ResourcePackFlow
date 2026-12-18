@@ -11,8 +11,18 @@ object WikiText {
         val material = Material.matchMaterial(id.trim()) ?: return null
         // ブロック専用のもの (水など) はアイテムの絵文字が無いので外す
         if (!runCatching { material.isItem }.getOrDefault(true)) return null
-        return ":${material.key.key}:"
+        val key = material.key.key
+        // ゲームが特別な方法で描くもの (盾・頭など) は Wiki の絵文字が無い
+        if (NO_EMOJI.any { it.matches(key) }) return null
+        return ":$key:"
     }
+
+    private val NO_EMOJI = listOf(
+        Regex("shield|conduit|decorated_pot"),
+        Regex(".*shulker_box"),
+        Regex(".*_(head|skull)"),
+        Regex(".*copper_golem_statue")
+    )
 
     /** 表のセルに入れられる 1 行の文字にする */
     fun cell(text: String): String = text

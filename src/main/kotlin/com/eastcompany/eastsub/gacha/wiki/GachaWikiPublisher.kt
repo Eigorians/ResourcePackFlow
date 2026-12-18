@@ -74,11 +74,16 @@ class GachaWikiPublisher(
                 wiki.deletePage(page)
             }
         }
-        wiki.putPage(ROOT_PAGE, pages.indexPage(modelConfigManager.getAllAuthorNames()))
+        val all = modelConfigManager.getAllAuthorNames()
+        wiki.putPage(ROOT_PAGE, pages.indexPage(all))
+        wiki.putPage(ITEMS_PAGE, pages.itemsPage(all))
     }
 
     companion object {
         const val ROOT_PAGE = "ガチャ一覧"
+
+        /** 全員のガチャから出るモデルの一覧 */
+        const val ITEMS_PAGE = "アイテム一覧"
 
         /** 変更からまとめて送るまで (30 秒) */
         const val DELAY_TICKS = 20L * 30

@@ -111,15 +111,61 @@ class GachaWikiPages(
         appendLine("遊び方は [[ガチャの遊び方>{{root}}/ガチャの遊び方]] を見てください。")
     }
 
+    /**
+     * 「アイテム一覧」の本文: 全員のガチャから出るモデルを 1 つの表にする。
+     * 同じモデルが複数のガチャに入っていれば、出るガチャの欄に並べる。
+     */
+    fun itemsPage(authors: List<String>): String = buildString {
+        class Row(val author: String, val model: RegisteredModelData, val gachas: MutableList<String>)
+
+        val rows = LinkedHashMap<String, Row>()
+        for (author in authors) {
+            for (e in entries(author)) {
+                val drawable = e.odds.map { it.first }.toSet()
+                for (m in e.models) {
+                    val gacha = "[[$author>{{root}}/ガチャ一覧/$author]]：${cell(e.name)}" +
+                            if (e.odds.isEmpty() || m.rarity in drawable) "" else "（今は出ません）"
+                    rows.getOrPut("${author.lowercase()}/${m.modelId}") { Row(author, m, mutableListOf()) }.gachas += gacha
+                }
+            }
+        }
+
+        appendLine("# ガチャのアイテム一覧")
+        appendLine()
+        appendLine("ガチャ台から出るモデル（アイテムの見た目）を、全員のガチャからまとめた一覧です。レア度の高い順に並んでいます。このページは自動で更新されます。")
+        appendLine()
+        if (rows.isEmpty()) {
+            appendLine("今はまだ、回せるガチャがありません。")
+        } else {
+            val sorted = rows.values.sortedWith(
+                compareBy<Row>({ it.model.rarity.ordinal }, { it.model.hiddenFromPreview }, { if (it.model.hiddenFromPreview) "" else it.model.itemName }, { it.author.lowercase() })
+            )
+            appendLine("全部で ${sorted.size} 個あります。確率はガチャごとに違うので、出るガチャのリンク先で見てください。")
+            appendLine()
+            appendLine("| モデル | レア度 | 出るガチャ | 説明 |")
+            appendLine("|:--|:--|:--|:--|")
+            for (r in sorted) {
+                val (name, desc) = modelCells(r.model)
+                appendLine("| $name | ${r.model.rarity.displayName} | ${r.gachas.joinToString("、")} | $desc |")
+            }
+        }
+        appendLine()
+        appendLine("[[ガチャ一覧>{{root}}/ガチャ一覧]] / [[ガチャの遊び方>{{root}}/ガチャの遊び方]]")
+    }
+
     private fun modelRow(m: RegisteredModelData, drawable: Boolean): String {
         val rarity = m.rarity.displayName + if (drawable) "" else "（今は出ません）"
-        if (m.hiddenFromPreview) {
-            return "| ？？？ | $rarity | 当選するまで非公開 |"
-        }
+        val (name, desc) = modelCells(m)
+        return "| $name | $rarity | $desc |"
+    }
+
+    /** モデルの名前と説明の欄。「？」表示のモデルは明かさない */
+    private fun modelCells(m: RegisteredModelData): Pair<String, String> {
+        if (m.hiddenFromPreview) return "？？？" to "当選するまで非公開"
         val icon = itemEmoji(m.baseItem) ?: itemEmoji(m.recommendedItem)
         val name = (icon?.let { "$it " } ?: "") + cell(m.itemName)
         val desc = m.description?.let { cell(it) }.orEmpty()
-        return "| $name | $rarity | $desc |"
+        return name to desc
     }
 
     companion object {
