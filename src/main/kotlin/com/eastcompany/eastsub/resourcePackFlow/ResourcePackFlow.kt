@@ -44,6 +44,13 @@ class ResourcePackFlow : JavaPlugin() {
     var wiki: PlugWikiClient? = null
         private set
 
+    /**
+     * ゲーム内のデータから作るページ (ガチャ一覧・アドオン一覧・設定画面の絵) を送る先。
+     * config の wiki-data が false のサーバー (サブサーバーなど) では null
+     */
+    val wikiData: PlugWikiClient?
+        get() = wiki?.takeIf { config.getBoolean("wiki-data", true) }
+
     /** Wiki のアドオン一覧 */
     var addonWiki: AddonWikiPublisher? = null
         private set

@@ -1,0 +1,7 @@
+emoji 使う
+pack-emoji 使う
+inventory 使う
+commands 使う
+changelog 使う
+parts 使う
+multi-server 使わない（複数サーバーに入れているが、Wiki にはメインサーバーの内容だけ載せる。サブサーバーは config の wiki-data: false）

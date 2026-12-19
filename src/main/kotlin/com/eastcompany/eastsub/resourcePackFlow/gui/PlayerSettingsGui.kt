@@ -26,30 +26,46 @@ class PlayerSettingsGui(
 ) : Listener {
 
     companion object {
-        private const val MAIN_TITLE = "リソパ 設定"
-        private const val ADDONS_TITLE = "リソパ 設定 > アドオン"
+        internal const val MAIN_TITLE = "リソパ 設定"
+        internal const val ADDONS_TITLE = "リソパ 設定 > アドオン"
 
         private const val ADMIN_PERMISSION = "resourcepackflow.admin"
 
-        private const val ROW = 9
+        internal const val ROW = 9
 
-        private const val MAIN_SIZE = 27
-        private const val AUTO_APPLY_SLOT = 10
+        internal const val MAIN_SIZE = 27
+        internal const val AUTO_APPLY_SLOT = 10
         private const val SERVER_MODE_SLOT = 12
-        private const val ADDONS_SLOT = 14
-        private const val DOWNLOAD_SLOT = 16
+        internal const val ADDONS_SLOT = 14
+        internal const val DOWNLOAD_SLOT = 16
 
-        private const val ADDONS_SIZE = 45
+        internal const val ADDONS_SIZE = 45
 
         /** アイコンを置く段の先頭スロット。その真下の段がON/OFF */
-        private val ADDON_ICON_ROWS = listOf(0, 18)
-        private val ADDONS_PER_PAGE = ADDON_ICON_ROWS.size * ROW
+        internal val ADDON_ICON_ROWS = listOf(0, 18)
+        internal val ADDONS_PER_PAGE = ADDON_ICON_ROWS.size * ROW
 
-        private const val EMPTY_SLOT = 22
-        private const val BACK_SLOT = 36
-        private const val PREVIOUS_SLOT = 39
-        private const val GUIDE_SLOT = 40
-        private const val NEXT_SLOT = 41
+        internal const val EMPTY_SLOT = 22
+        internal const val BACK_SLOT = 36
+        internal const val PREVIOUS_SLOT = 39
+        internal const val GUIDE_SLOT = 40
+        internal const val NEXT_SLOT = 41
+
+        /** toggleAutoApply で切り替わる順に並べる */
+        internal val AUTO_APPLY_LABELS = linkedMapOf(
+            AutoApplyMode.APPLY to "自動で適用",
+            AutoApplyMode.OFF to "何もしない",
+            AutoApplyMode.MESSAGE to "メッセージで案内"
+        )
+
+        internal fun autoApplyMaterial(mode: AutoApplyMode): Material = when (mode) {
+            AutoApplyMode.APPLY -> Material.LIME_CONCRETE
+            AutoApplyMode.MESSAGE -> Material.BELL
+            AutoApplyMode.OFF -> Material.BARRIER
+        }
+
+        /** アドオンの ON / OFF を表す染料 (メイン画面の「ON: n / m」もこれ) */
+        internal fun stateMaterial(on: Boolean): Material = if (on) Material.LIME_DYE else Material.GRAY_DYE
 
         // ダブルクリックは通常クリック2回の後に追加で届くため含めない
         private val TOGGLE_CLICKS = setOf(
@@ -115,7 +131,7 @@ class PlayerSettingsGui(
         holder.inventory.setItem(
             ADDONS_SLOT + ROW,
             item(
-                if (enabled > 0) Material.LIME_DYE else Material.GRAY_DYE,
+                stateMaterial(enabled > 0),
                 "${ChatColor.WHITE}ON: $enabled / $total",
                 "${ChatColor.YELLOW}クリックで開く"
             )
@@ -145,18 +161,8 @@ class PlayerSettingsGui(
     private fun renderAutoApply(player: Player, holder: PlayerSettingsHolder) {
         val mode = plugin.playerSettingsManager.getAutoApply(player.uniqueId)
 
-        // toggleAutoApply で切り替わる順に並べる
-        val options = linkedMapOf(
-            AutoApplyMode.APPLY to "自動で適用",
-            AutoApplyMode.OFF to "何もしない",
-            AutoApplyMode.MESSAGE to "メッセージで案内"
-        )
-
-        val material = when (mode) {
-            AutoApplyMode.APPLY -> Material.LIME_CONCRETE
-            AutoApplyMode.MESSAGE -> Material.BELL
-            AutoApplyMode.OFF -> Material.BARRIER
-        }
+        val options = AUTO_APPLY_LABELS
+        val material = autoApplyMaterial(mode)
 
         val lore = choices(options, mode)
 
@@ -283,7 +289,7 @@ class PlayerSettingsGui(
 
     private fun createAddonState(addon: AddonPack, enabled: Boolean): ItemStack =
         item(
-            if (enabled) Material.LIME_DYE else Material.GRAY_DYE,
+            stateMaterial(enabled),
             stateText(enabled),
             "${ChatColor.GRAY}${colorize(plugin.addonSettingsManager.get(addon.id).name)}",
             "${ChatColor.YELLOW}クリックで切り替え"

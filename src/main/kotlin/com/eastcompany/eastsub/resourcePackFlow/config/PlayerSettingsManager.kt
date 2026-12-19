@@ -37,8 +37,8 @@ class PlayerSettingsManager(
     fun getAutoApply(uuid: UUID): AutoApplyMode {
         val value = config.getString(
             "players.$uuid.auto-apply",
-            AutoApplyMode.MESSAGE.configValue
-        ) ?: AutoApplyMode.MESSAGE.configValue
+            AutoApplyMode.DEFAULT.configValue
+        ) ?: AutoApplyMode.DEFAULT.configValue
 
         return AutoApplyMode.fromConfig(value)
     }

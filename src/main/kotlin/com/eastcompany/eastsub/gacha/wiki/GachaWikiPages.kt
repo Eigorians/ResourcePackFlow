@@ -6,6 +6,7 @@ import com.eastcompany.eastsub.gacha.model.ModelRarity
 import com.eastcompany.eastsub.gacha.model.RegisteredModelData
 import com.eastcompany.eastsub.gacha.stand.GachaDrawer
 import com.eastcompany.eastsub.resourcePackFlow.wiki.WikiText
+import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import java.util.Locale
 
@@ -22,8 +23,8 @@ import java.util.Locale
 class GachaWikiPages(
     private val settings: GachaSettingManager,
     private val drawer: GachaDrawer,
-    /** リソースパックに、このアイテム定義 (assets/<名前空間>/items/<ID>.json) があるか */
-    private val packItemExists: (NamespacedKey) -> Boolean = { false }
+    /** リソースパックのアイテム定義 (assets/<名前空間>/items/<ID>.json) の中身。無ければ null */
+    private val packItemJson: (NamespacedKey) -> String? = { null }
 ) {
 
     /** 一覧に載せるガチャ (実際に出るモデルがあるものだけ) */
@@ -164,16 +165,34 @@ class GachaWikiPages(
     }
 
     /**
-     * リソースパックのモデルの絵文字 (gacha:alice/wand → :gacha.alice.wand:)。
-     * アイテム定義がパックに無いもの (custom_model_data で見た目を変えるものなど) は null
+     * リソースパックのモデルの絵文字。パックに絵が無いものは null
+     * - item_model: gacha:alice/wand → :gacha.alice.wand:
+     * - custom_model_data の文字: 名札の app_chat → :minecraft.name_tag.app_chat:
      */
-    private fun packEmoji(m: RegisteredModelData): String? {
-        val key = runCatching { GachaItemBuilder.itemModelKey(m) }.getOrNull() ?: return null
+    private fun packEmoji(m: RegisteredModelData): String? = runCatching {
+        if (m.slotType.equals("custom_model_data", ignoreCase = true)) customModelDataEmoji(m) else itemModelEmoji(m)
+    }.getOrNull()
+
+    private fun itemModelEmoji(m: RegisteredModelData): String? {
+        val key = GachaItemBuilder.itemModelKey(m)
         if (key.namespace == NamespacedKey.MINECRAFT) return null
-        if (!runCatching { packItemExists(key) }.getOrDefault(false)) return null
-        val name = "${key.namespace}.${key.key.replace('/', '.')}"
-        return if (PACK_EMOJI.matches(name)) ":$name:" else null
+        if (packItemJson(key) == null) return null
+        return emoji("${key.namespace}.${key.key.replace('/', '.')}")
     }
+
+    /** custom_model_data の文字で見た目を変えるモデル。数 (floats) で変えるものは絵文字が無い */
+    private fun customModelDataEmoji(m: RegisteredModelData): String? {
+        if (m.customModelDataFloat != null) return null
+        val text = GachaItemBuilder.gachaKey(m)
+        // 小文字・数字・_ - . 以外の入った文字 ("gacha:..." など) は Wiki が絵文字にしない
+        if (!PACK_EMOJI.matches(text)) return null
+        val item = Material.matchMaterial(m.baseItem ?: return null)?.key ?: return null
+        val json = packItemJson(item) ?: return null
+        if ("\"$text\"" !in json) return null
+        return emoji("${item.namespace}.${item.key}.$text")
+    }
+
+    private fun emoji(name: String): String? = if (PACK_EMOJI.matches(name)) ":$name:" else null
 
     /** モデルの名前と説明の欄。「？」表示のモデルは明かさない */
     private fun modelCells(m: RegisteredModelData): Pair<String, String> {

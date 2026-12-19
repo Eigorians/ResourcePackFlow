@@ -118,9 +118,9 @@ class GachaMain(
                 java.io.File(
                     plugin.dataFolder,
                     "${plugin.configManager.resourcePackDirectory}/assets/${key.namespace}/items/${key.key}.json"
-                ).isFile
+                ).takeIf { it.isFile }?.readText()
             }
-        ) { plugin.wiki }
+        ) { plugin.wikiData }
         modelConfigManager.onChange = wikiPublisher::changed
         gachaSettingManager.onChange = wikiPublisher::changed
         wikiPublisher.publishAll()

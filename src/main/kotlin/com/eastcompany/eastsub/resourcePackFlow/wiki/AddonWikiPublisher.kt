@@ -2,12 +2,13 @@ package com.eastcompany.eastsub.resourcePackFlow.wiki
 
 import com.eastcompany.eastsub.resourcePackFlow.ResourcePackFlow
 import com.eastcompany.eastsub.resourcePackFlow.config.AddonInfo
+import com.eastcompany.eastsub.resourcePackFlow.gui.SettingsGuiWiki
 import com.eastcompany.eastsub.resourcePackFlow.pack.AddonPack
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * PlugWiki に「アドオン一覧」のページを送る。
+ * PlugWiki に「アドオン一覧」のページと、/rp setting の画面の絵 (部品) を送る。
  *
  * - 起動時と /rp reload のとき
  * - /rp addon で名前などを変えたとき (続けて変えることが多いので [DELAY_TICKS] 待ってまとめる)
@@ -53,20 +54,32 @@ class AddonWikiPublisher(
     /** 今のアドオン一覧を送る (メインスレッド) */
     fun flush() {
         scheduled.set(false)
-        val wiki = plugin.wiki ?: return
+        val wiki = plugin.wikiData ?: return
         if (!wiki.isAvailable) return
 
-        val body = try {
+        val sent = try {
             val addons = plugin.resourcePackManager.addonPacks.listAddons()
-            page(addons.map { it to plugin.addonSettingsManager.get(it.id) })
+                .map { it to plugin.addonSettingsManager.get(it.id) }
+            val gui = addons.map { (addon, info) ->
+                SettingsGuiWiki.Addon(
+                    info.name.ifBlank { addon.id },
+                    SettingsGuiWiki.iconName(info.icon),
+                    info.defaultEnabled
+                )
+            }
+            Triple(page(addons), SettingsGuiWiki.mainPart(gui), SettingsGuiWiki.addonsPart(gui))
         } catch (e: Exception) {
             plugin.logger.warning("[PlugWiki] アドオン一覧のページを作れませんでした: ${e.message}")
             return
         }
 
-        if (body == lastSent) return
+        val key = sent.toList().joinToString("\u0000")
+        if (key == lastSent) return
+        val (body, mainPart, addonsPart) = sent
         wiki.putPage(PAGE, body)
-        lastSent = body
+        wiki.putPart(SettingsGuiWiki.MAIN_PART, SettingsGuiWiki.MAIN_SUMMARY, mainPart)
+        wiki.putPart(SettingsGuiWiki.ADDONS_PART, SettingsGuiWiki.ADDONS_SUMMARY, addonsPart)
+        lastSent = key
     }
 
     companion object {
